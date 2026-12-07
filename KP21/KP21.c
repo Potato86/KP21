@@ -277,7 +277,7 @@ double func_y(double x)
 
 double func_v(double x)
 {
-    if (x < 0.0) return x / sqrt(fabs(x));
+    if (x < 0.0) return sqrt(fabs(x));
     else if (x <= 1.0) return x / (1.0 + x) - 2.0 * x;
     else return fabs(3.0 - x) / (1.0 + x);
 }
