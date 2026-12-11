@@ -1,14 +1,11 @@
 /*
- * Автор: Нетёсова М.С., группа бИД-261
- * Содержит главную функцию и реализацию курсового проекта
- * по вычислению, табулированию и построению графиков функций Y(x) и V(x).
- *
- * Y(x) = cos(PI*x)/x + x*sin(PI*x)
- *
- *        | sqrt(|x|),          x < 0
- * V(x) = | x/(1+x) - 2*x,      0 <= x <= 1
- *        | |3-x|/(1+x),        x > 1
+ * Курсовой проект по дисциплине: "Основы программирования и алгоритмизации"
+ * Тема: Разработка программы анализа функций
+ * Вариант: 21
+ * Выполнила: студентка группы бИД-261 Нетёсова Маргарита Сергеевна
+ * Проверила: Курипта О.В.
  */
+
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,264 +13,213 @@
 #include <locale.h>
 #include <time.h>
 
-#define PI 3.14159265358979323846
-#define WIDTH 60
-#define NMAX 100
+#define PI 3.14159265
+#define EPS 1e-6
+#define WIDTH 50
 
 double func_y(double x);
 double func_v(double x);
-double calc_one(double (*f)(double), double x);
-int calc_tab(double (*f)(double), double xmin, double xmax, double dx, int type, double mas_x[], double mas_y[]);
-void calc_mas(double (*f)(double), double mas_x[], double mas_y[], int n);
-void task3(int mas_int[], int n, int *kol, int *sum);
+int calc_tab(int f_num, double xmin, double xmax, double dx, int type, double *mas_x, double *mas_y);
+int calc_mas(int f_num, double *mas_x, double *mas_y, int n);
+double find_min(int f_num, double *mas_x, double *mas_y, int n);
+double find_max(int f_num, double *mas_x, double *mas_y, int n);
+int count_task3(int *mas_int, int n);
+int sum_task3(int *mas_int, int n);
 
 int main(void)
 {
-    int choice, f_num, type, n, i, j, kol, sum, pos, axis_pos, flag, show_tab;
-    int mas_int[NMAX];
-    double x, y, xmin, xmax, dx, ymin, ymax;
-    double mas_x[NMAX], mas_y[NMAX];
-    double (*f)(double);
-    const char *name;
+    int choice, f_num, type;
+    int n, cap, i, j, k, pos, show_tab;
+    int kol, sum;
+
+    double x, xmin, xmax, dx;
+    double ymin, ymax;
+
+    double *mas_x;
+    double *mas_y;
+    int *mas_int;
 
     setlocale(LC_CTYPE, "ru_RU.UTF-8");
-    srand((unsigned int)time(NULL));
+    srand((unsigned)time(NULL));
 
     do
     {
         show_tab = 0;
 
-        printf("\n1 - Вычислить в точке\n2 - Таблица значений\n3 - График\n");
-        printf("4 - Массив аргументов (ПЗ 2)\n5 - Массив целых чисел (ПЗ 3)\n0 - Выход\nВыбор: ");
+        printf("\n1. Вычислить в точке\n");
+        printf("2. Таблица значений\n");
+        printf("3. График функции\n");
+        printf("4. Массив аргументов (ПЗ 2)\n");
+        printf("5. Массив целых чисел (ПЗ 3)\n");
+        printf("0. Выход\n");
+        printf("Выбор: ");
+        scanf("%d", &choice);
 
-        if (scanf("%d", &choice) != 1)
+        switch (choice)
         {
-            while (getchar() != '\n');
-            printf("Ошибка ввода\n");
-            choice = -1;
-            continue;
-        }
-        if (choice == 0) break;
-        if (choice < 1 || choice > 5)
-        {
-            printf("Нет такого пункта\n");
-            continue;
-        }
+        case 1:
+            printf("Функция (1 - Y, 2 - V): ");
+            scanf("%d", &f_num);
+            printf("Введите x: ");
+            scanf("%lf", &x);
 
-        if (choice == 5)
-        {
-            printf("Сколько целых чисел (1..%d): ", NMAX);
-            if (scanf("%d", &n) != 1 || n < 1 || n > NMAX)
+            if (f_num == 1 && fabs(x) < EPS)
+                printf("Точка вне ОДЗ\n");
+            else if (f_num == 1)
+                printf("Y(%.4lf) = %.4lf\n", x, func_y(x));
+            else
+                printf("V(%.4lf) = %.4lf\n", x, func_v(x));
+            break;
+
+        case 2:
+            printf("Функция (1 - Y, 2 - V): ");
+            scanf("%d", &f_num);
+            printf("Вид (1 - [a;b], 2 - (a;b), 3 - [a;b), 4 - (a;b]): ");
+            scanf("%d", &type);
+            printf("Введите xmin, xmax, dx: ");
+            scanf("%lf %lf %lf", &xmin, &xmax, &dx);
+
+            if (xmin >= xmax || dx <= 0)
             {
-                while (getchar() != '\n');
-                printf("Ошибка ввода\n");
-                continue;
+                printf("Неверный интервал\n");
+                break;
             }
+
+            cap = (int)((xmax - xmin) / dx) + 2;
+            mas_x = (double *)malloc(cap * sizeof(double));
+            mas_y = (double *)malloc(cap * sizeof(double));
+
+            n = calc_tab(f_num, xmin, xmax, dx, type, mas_x, mas_y);
+            show_tab = 1;
+            break;
+
+        case 3:
+            printf("Функция (1 - Y, 2 - V): ");
+            scanf("%d", &f_num);
+            printf("Введите xmin, xmax, dx: ");
+            scanf("%lf %lf %lf", &xmin, &xmax, &dx);
+
+            if (xmin >= xmax || dx <= 0)
+            {
+                printf("Неверный интервал\n");
+                break;
+            }
+
+            cap = (int)((xmax - xmin) / dx) + 2;
+            mas_x = (double *)malloc(cap * sizeof(double));
+            mas_y = (double *)malloc(cap * sizeof(double));
+
+            n = calc_tab(f_num, xmin, xmax, dx, 1, mas_x, mas_y);
+            ymin = find_min(f_num, mas_x, mas_y, n);
+            ymax = find_max(f_num, mas_x, mas_y, n);
+
+            printf("\nГрафик (ymin = %.3lf, ymax = %.3lf)\n", ymin, ymax);
             for (i = 0; i < n; i++)
             {
-                printf("a[%d] = ", i);
-                if (scanf("%d", &mas_int[i]) != 1)
+                printf("%8.3lf | ", mas_x[i]);
+                if (f_num == 1 && fabs(mas_x[i]) < EPS)
+                    printf("вне ОДЗ\n");
+                else
                 {
-                    while (getchar() != '\n');
-                    n = 0;
-                    break;
-                }
-            }
-            if (n == 0)
-            {
-                printf("Ошибка ввода\n");
-                continue;
-            }
-            task3(mas_int, n, &kol, &sum);
-            printf("Количество (кратны 5, не кратны 7): %d\nСумма: %d\n", kol, sum);
-            continue;
-        }
-
-        printf("Функция (1 - Y(x), 2 - V(x)): ");
-        if (scanf("%d", &f_num) != 1 || (f_num != 1 && f_num != 2))
-        {
-            while (getchar() != '\n');
-            printf("Ошибка выбора функции\n");
-            continue;
-        }
-
-        f = (f_num == 1) ? func_y : func_v;
-        name = (f_num == 1) ? "Y(x)" : "V(x)";
-
-        if (choice == 1)
-        {
-            printf("Введите x: ");
-            if (scanf("%lf", &x) != 1)
-            {
-                while (getchar() != '\n');
-                printf("Ошибка ввода\n");
-                continue;
-            }
-            y = calc_one(f, x);
-            if (isnan(y)) printf("Функция не определена\n");
-            else printf("%s = %.6f\n", name, y);
-        }
-        else if (choice == 2 || choice == 3)
-        {
-            type = 1;
-            if (choice == 2)
-            {
-                printf("1 - [a;b], 2 - (a;b), 3 - [a;b), 4 - (a;b]: ");
-                if (scanf("%d", &type) != 1 || type < 1 || type > 4)
-                {
-                    while (getchar() != '\n');
-                    printf("Ошибка ввода\n");
-                    continue;
+                    if (ymax - ymin < EPS)
+                        pos = 0;
+                    else
+                        pos = (int)((mas_y[i] - ymin) / (ymax - ymin) * (WIDTH - 1));
+                    for (j = 0; j < pos; j++)
+                        printf(" ");
+                    printf("*\n");
                 }
             }
 
-            printf("Введите xmin, xmax, dx: ");
-            if (scanf("%lf %lf %lf", &xmin, &xmax, &dx) != 3 || xmin >= xmax || dx <= 0.0)
-            {
-                while (getchar() != '\n');
-                printf("Ошибка ввода промежутка\n");
-                continue;
-            }
+            free(mas_x);
+            free(mas_y);
+            break;
 
-            n = calc_tab(f, xmin, xmax, dx, type, mas_x, mas_y);
-            if (n == -1)
-            {
-                printf("Превышена вместимость массива (%d). Увеличьте шаг dx\n", NMAX);
-                continue;
-            }
+        case 4:
+            printf("Функция (1 - Y, 2 - V): ");
+            scanf("%d", &f_num);
+            printf("Способ (1 - вручную, 2 - 10 чисел, 3 - случайные): ");
+            scanf("%d", &type);
 
-            if (choice == 2) show_tab = 1;
+            if (type == 2)
+                n = 10;
             else
             {
-                ymin = 1e9;
-                ymax = -1e9;
-                flag = 0;
-                for (i = 0; i < n; i++)
-                {
-                    if (!isnan(mas_y[i]))
-                    {
-                        flag = 1;
-                        if (mas_y[i] < ymin) ymin = mas_y[i];
-                        if (mas_y[i] > ymax) ymax = mas_y[i];
-                    }
-                }
-                if (flag == 0)
-                {
-                    printf("Функция не определена на промежутке\n");
-                    continue;
-                }
-                if (ymax - ymin < 1e-6)
-                {
-                    ymin -= 1.0;
-                    ymax += 1.0;
-                }
-                axis_pos = (ymin <= 0.0 && ymax >= 0.0)
-                    ? (int)((0.0 - ymin) / (ymax - ymin) * (WIDTH - 1) + 0.5) : -1;
+                printf("Сколько элементов: ");
+                scanf("%d", &n);
+            }
 
-                printf("\nГрафик %s (ось X вниз, ось Y вправо)\nY от %.3f до %.3f\n\n", name, ymin, ymax);
-                for (i = 0; i < n; i++)
-                {
-                    printf("%8.3f :", mas_x[i]);
-                    if (isnan(mas_y[i]))
-                    {
-                        printf("\n");
-                        continue;
-                    }
-                    pos = (int)((mas_y[i] - ymin) / (ymax - ymin) * (WIDTH - 1) + 0.5);
-                    if (pos < 0) pos = 0;
-                    if (pos >= WIDTH) pos = WIDTH - 1;
-                    for (j = 0; j < WIDTH; j++)
-                    {
-                        if (j == pos) printf("*");
-                        else if (j == axis_pos) printf("|");
-                        else printf(" ");
-                    }
-                    printf("\n");
-                }
-                printf("          ");
-                for (j = 0; j < WIDTH; j++) printf((j == axis_pos) ? "|" : "-");
-                printf("\n");
-            }
-        }
-        else if (choice == 4)
-        {
-            printf("1 - С клавиатуры\n2 - 10 чисел (xmin + i*dx)\n3 - Случайные\nВыбор: ");
-            if (scanf("%d", &type) != 1 || type < 1 || type > 3)
-            {
-                while (getchar() != '\n');
-                printf("Ошибка ввода\n");
-                continue;
-            }
+            mas_x = (double *)malloc(n * sizeof(double));
+            mas_y = (double *)malloc(n * sizeof(double));
 
             if (type == 1)
             {
-                printf("Сколько элементов (1..%d): ", NMAX);
-                if (scanf("%d", &n) != 1 || n < 1 || n > NMAX)
-                {
-                    while (getchar() != '\n');
-                    printf("Ошибка ввода\n");
-                    continue;
-                }
                 for (i = 0; i < n; i++)
                 {
                     printf("x[%d] = ", i);
-                    if (scanf("%lf", &mas_x[i]) != 1)
-                    {
-                        while (getchar() != '\n');
-                        n = 0;
-                        break;
-                    }
-                }
-                if (n == 0)
-                {
-                    printf("Ошибка ввода\n");
-                    continue;
+                    scanf("%lf", &mas_x[i]);
                 }
             }
             else if (type == 2)
             {
                 printf("Введите xmin и dx: ");
-                if (scanf("%lf %lf", &xmin, &dx) != 2)
-                {
-                    while (getchar() != '\n');
-                    printf("Ошибка ввода\n");
-                    continue;
-                }
-                n = 10;
-                for (i = 0; i < n; i++) mas_x[i] = xmin + i * dx;
+                scanf("%lf %lf", &xmin, &dx);
+                for (i = 0; i < n; i++)
+                    mas_x[i] = xmin + i * dx;
             }
             else
             {
-                printf("Сколько элементов (1..%d): ", NMAX);
-                if (scanf("%d", &n) != 1 || n < 1 || n > NMAX)
-                {
-                    while (getchar() != '\n');
-                    printf("Ошибка ввода\n");
-                    continue;
-                }
                 printf("Введите xmin и xmax: ");
-                if (scanf("%lf %lf", &xmin, &xmax) != 2 || xmin >= xmax)
-                {
-                    while (getchar() != '\n');
-                    printf("Ошибка ввода\n");
-                    continue;
-                }
-                for (i = 0; i < n; i++) mas_x[i] = xmin + (double)rand() / RAND_MAX * (xmax - xmin);
+                scanf("%lf %lf", &xmin, &xmax);
+                for (i = 0; i < n; i++)
+                    mas_x[i] = xmin + (double)rand() / RAND_MAX * (xmax - xmin);
             }
 
-            calc_mas(f, mas_x, mas_y, n);
+            k = calc_mas(f_num, mas_x, mas_y, n);
+            printf("Точек в ОДЗ: %d\n", k);
             show_tab = 1;
+            break;
+
+        case 5:
+            printf("Сколько целых чисел: ");
+            scanf("%d", &n);
+            mas_int = (int *)malloc(n * sizeof(int));
+            for (i = 0; i < n; i++)
+            {
+                printf("a[%d] = ", i);
+                scanf("%d", &mas_int[i]);
+            }
+            kol = count_task3(mas_int, n);
+            sum = sum_task3(mas_int, n);
+            printf("Количество (кратны 5, не кратны 7): %d\n", kol);
+            printf("Сумма: %d\n", sum);
+            free(mas_int);
+            break;
+
+        case 0:
+            printf("Выход\n");
+            break;
+
+        default:
+            printf("Нет такого пункта\n");
+            break;
         }
 
         if (show_tab == 1)
         {
-            printf("\n+------------+-----------------+\n|     X      | %-15s |\n+------------+-----------------+\n", name);
+            printf("\n+------------+---------------+\n");
+            printf("|     X      |     f(x)      |\n");
+            printf("+------------+---------------+\n");
             for (i = 0; i < n; i++)
             {
-                if (isnan(mas_y[i])) printf("| %10.4f | %15s |\n", mas_x[i], "не определена");
-                else printf("| %10.4f | %15.6f |\n", mas_x[i], mas_y[i]);
+                if (f_num == 1 && fabs(mas_x[i]) < EPS)
+                    printf("| %10.4lf |    вне ОДЗ    |\n", mas_x[i]);
+                else
+                    printf("| %10.4lf | %13.4lf |\n", mas_x[i], mas_y[i]);
             }
-            printf("+------------+-----------------+\n");
+            printf("+------------+---------------+\n");
+            free(mas_x);
+            free(mas_y);
         }
     } while (choice != 0);
 
@@ -282,63 +228,121 @@ int main(void)
 
 double func_y(double x)
 {
-    if (fabs(x) < 1e-6) return NAN;
+    if (fabs(x) < EPS)
+        return 0.0;
     return cos(PI * x) / x + x * sin(PI * x);
 }
 
 double func_v(double x)
 {
-    if (x < 0.0) return sqrt(fabs(x));
-    else if (x <= 1.0) return x / (1.0 + x) - 2.0 * x;
-    else return fabs(3.0 - x) / (1.0 + x);
+    if (x < 0.0)
+        return sqrt(fabs(x));
+    else if (x <= 1.0)
+        return x / (1.0 + x) - 2.0 * x;
+    else
+        return fabs(3.0 - x) / (1.0 + x);
 }
 
-double calc_one(double (*f)(double), double x)
+int calc_tab(int f_num, double xmin, double xmax, double dx, int type, double *mas_x, double *mas_y)
 {
-    return f(x);
-}
+    int n = 0;
+    double x_start, x_end, x;
 
-int calc_tab(double (*f)(double), double xmin, double xmax, double dx, int type, double mas_x[], double mas_y[])
-{
-    int n = 0, step = 0;
-    double x;
+    if (type == 2 || type == 4)
+        x_start = xmin + dx;
+    else
+        x_start = xmin;
 
-    while (1)
+    if (type == 2 || type == 3)
+        x_end = xmax - EPS;
+    else
+        x_end = xmax + EPS;
+
+    x = x_start;
+    while (x <= x_end)
     {
-        x = xmin + step * dx;
-        if (x > xmax + 1e-6) break;
-        step++;
-
-        if ((type == 2 || type == 4) && fabs(x - xmin) < 1e-6) continue;
-        if ((type == 2 || type == 3) && fabs(x - xmax) < 1e-6) continue;
-
-        if (n >= NMAX) return -1;
-
         mas_x[n] = x;
-        mas_y[n] = f(x);
+        if (f_num == 1)
+            mas_y[n] = func_y(x);
+        else
+            mas_y[n] = func_v(x);
         n++;
+        x = x_start + n * dx;
     }
     return n;
 }
 
-void calc_mas(double (*f)(double), double mas_x[], double mas_y[], int n)
+int calc_mas(int f_num, double *mas_x, double *mas_y, int n)
 {
-    int i;
-    for (i = 0; i < n; i++) mas_y[i] = f(mas_x[i]);
+    int i, k = 0;
+
+    for (i = 0; i < n; i++)
+    {
+        if (f_num == 1)
+        {
+            mas_y[i] = func_y(mas_x[i]);
+            if (fabs(mas_x[i]) >= EPS)
+                k++;
+        }
+        else
+        {
+            mas_y[i] = func_v(mas_x[i]);
+            k++;
+        }
+    }
+    return k;
 }
 
-void task3(int mas_int[], int n, int *kol, int *sum)
+double find_min(int f_num, double *mas_x, double *mas_y, int n)
 {
     int i;
-    *kol = 0;
-    *sum = 0;
+    double ymin = 1e9;
+
+    for (i = 0; i < n; i++)
+    {
+        if (f_num == 1 && fabs(mas_x[i]) < EPS)
+            continue;
+        if (mas_y[i] < ymin)
+            ymin = mas_y[i];
+    }
+    return ymin;
+}
+
+double find_max(int f_num, double *mas_x, double *mas_y, int n)
+{
+    int i;
+    double ymax = -1e9;
+
+    for (i = 0; i < n; i++)
+    {
+        if (f_num == 1 && fabs(mas_x[i]) < EPS)
+            continue;
+        if (mas_y[i] > ymax)
+            ymax = mas_y[i];
+    }
+    return ymax;
+}
+
+int count_task3(int *mas_int, int n)
+{
+    int i, kol = 0;
 
     for (i = 0; i < n; i++)
     {
         if (mas_int[i] % 5 == 0 && mas_int[i] % 7 != 0)
-        {
-            (*kol)++;
-            (*sum) += mas_int[i];
-        }
+            kol++;
     }
+    return kol;
+}
+
+int sum_task3(int *mas_int, int n)
+{
+    int i, sum = 0;
+
+    for (i = 0; i < n; i++)
+    {
+        if (mas_int[i] % 5 == 0 && mas_int[i] % 7 != 0)
+            sum += mas_int[i];
+    }
+    return sum;
 }
